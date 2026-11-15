@@ -106,6 +106,12 @@ bool adlnFixedSysMemEnabled=true;
 bool checkKernelArgument(const char *){return false;}
 bool xelpDisplay13Device(IOPCIDevice *){return true;}
 bool xelpMemoryMatches(IOPCIDevice *){return true;}
+// The firmware's panel depth record (-wex-edp-keep) is a leaf here; its
+// readout and views are covered by display13_edp_link and tgl_panel_depth_route.
+#include "kern_display13_edp_link.hpp"
+Display13EDPLink::Firmware display13EDPFirmware;unsigned edpFirmwarePublished=0;
+bool display13EDPKeepActive(){return false;}
+void display13EDPFirmwarePublish(bool){++edpFirmwarePublished;}
 struct XE {
  bool display13FramebufferRequested=true,display13BootReady=true,tglActive=true,adlpDisplaySelected=true;
  bool dsiFreePlane=true,dsiFreeScaler=true,dsiDetachPath=true,dsiRemovePath=true,dsiPipeMap=true;
