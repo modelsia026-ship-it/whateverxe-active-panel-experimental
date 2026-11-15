@@ -62,9 +62,13 @@ template<class F>Display13Power::Result modelRestore(Display13FBBootIO&,Display1
  state.suspended=false;Display13Power::Result result;result.status=Display13Power::Status::Complete;return result;
 }
 bool modelPublish(Display13Power::NativeBridge&,void*,unsigned,void*,unsigned){return true;}
+// The combo PHY and display core init after a power loss are leaves here
+// (display13_combo_phy and display13_core cover them); only the calls count.
+unsigned phyRestores=0,coreRestores=0;
+void display13ComboPHYRestore(Map*){++phyRestores;}void display13CoreRestore(Map*){++coreRestores;}
 using mach_vm_address_t=uintptr_t;
 struct XE {
- bool display13FBLifecycleHooksReady=true;uintptr_t adlnWorkLoopInGate=0,adlnWorkLoopTryClose=0,adlnWorkLoopOpen=0;
+ struct {bool dsi=false;}adlnOutputWiring;bool display13FBLifecycleHooksReady=true;uintptr_t adlnWorkLoopInGate=0,adlnWorkLoopTryClose=0,adlnWorkLoopOpen=0;
  bool restoreDisplay13ResourcesLocked(void*,bool);
  bool enableDisplay13EngineLocked(void*) {
   ++enables;auto &c=display13FBPower;assert(c.map->regs[0x42084/4]&(1U<<30));
@@ -104,11 +108,13 @@ int main(){
   const auto pipe=binding<3?binding:2;
   map.regs[c.transcoders.control(pipe)/4]=active?0xc0000000:0;
   if(binding<3)map.regs[0x6B400/4]=((pipe?pipe+4:0)<<12)|(active?0x80000000:0);
-  reject=state==3;enables=0;
+  reject=state==3;enables=0;phyRestores=coreRestores=0;xe.adlnOutputWiring.dsi=binding<3;
   const auto ready=xe.restoreDisplay13ResourcesLocked(power,true);
   const bool expected=!active && state<2;
   assert(ready==expected && enables==unsigned(expected) && c.restorePending==!expected);
   if(expected)assert(map.regs[0x42084/4]==0x40000123 && display13FBIRQ.powerLost && display13FBIRQ.rearmPending);
+  // A restore after the power loss reinitializes the core and, off the DSI path, the combo PHYs.
+  assert(coreRestores==1 && phyRestores==unsigned(binding>=3));
   if(active)assert(map.regs[0x42084/4]==(state==1?0x40000123:state==2?UINT32_MAX:0x123));
   // A later caller retries the same lost-power generation. Busy consumers
   // or transient register failure must not make retry permanently impossible.
