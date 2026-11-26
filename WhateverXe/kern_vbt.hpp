@@ -88,13 +88,17 @@ struct Ports {
 };
 // Mailbox 5 contains up to two complete EDID blocks. Only the product ID is
 // consumed, but validate the advertised EDID before using it as panel identity.
+// The header counts the valid blocks. Some firmware publishes only the base
+// block of an EDID that announces an extension; the base block still carries
+// the complete product ID. Validate every declared block, and reject a header
+// that declares more blocks than the EDID announces.
 inline const uint8_t *panelEDID(const void *data,size_t size) {
     const auto b=static_cast<const uint8_t *>(data);
     if(!b || size<8192 || !(u32(b+0x58)&0x10))return nullptr;
     const auto blocks=u32(b+0x1c00)&3;
     const auto e=b+0x1c04;
     const uint8_t signature[]={0,255,255,255,255,255,255,0};
-    if(!blocks || blocks>2 || memcmp(e,signature,8) || e[126]+1!=blocks || !(e[20]&0x80))return nullptr;
+    if(!blocks || blocks>2 || memcmp(e,signature,8) || e[126]+1U<blocks || !(e[20]&0x80))return nullptr;
     for(unsigned n=0;n<blocks;++n) {
         uint8_t sum=0;for(unsigned i=0;i<128;++i)sum+=e[128*n+i];
         if(sum)return nullptr;

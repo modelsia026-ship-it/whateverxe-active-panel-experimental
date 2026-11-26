@@ -51,6 +51,16 @@ int main(){
   ambiguous.op[0x1c00]=0;assert(parseInput(ambiguous).panel.valid);
   for(unsigned off:{0U,8U,20U,126U,127U}){auto bad=f;bad.op[0x1c04+off]^=1;assert(!parseInput(bad).panel.valid && parseInput(bad).hdmi(3).hdmi==2);}
   for(unsigned blocks:{0U,2U,3U}){auto bad=f;bad.op[0x1c00]=blocks;assert(!parseInput(bad).panel.valid);}
+  // The mailbox header counts valid blocks. Firmware may publish only the base
+  // block of an EDID that announces an extension: its product ID still selects
+  // the profile for the PPS and wiring consumers. An undeclared block is not
+  // consumed; a declared extension must pass its own checksum.
+  auto extended=f;extended.op[0x1c04+126]=1;extended.edidChecksum();
+  assert(parseInput(extended).panel.type==9 && display13Fixed(parseInput(extended),0x7b,Family::AlderLakeP).panel==1);
+  extended.op[0x1c04+128]=2;assert(parseInput(extended).panel.type==9);
+  extended.op[0x1c00]=2;assert(!parseInput(extended).panel.valid && parseInput(extended).hdmi(3).hdmi==2);
+  extended.op[0x1c04+255]=uint8_t(-2);assert(parseInput(extended).panel.type==9);
+  extended.op[0x1c04+126]=0;extended.edidChecksum();assert(!parseInput(extended).panel.valid);
   auto bad=f;bad.vbt[f.data+36]=0;assert(!parseInput(bad).panel.valid);
   if(ptr)for(unsigned off:{0U,1U,3U,6U,7U,9U,10U,144U}){bad=f;bad.vbt[f.ptr+off]^=1;assert(!parseInput(bad).panel.valid);}
   for(size_t n=0;n<f.vbt.size();++n)assert(!parse(f.vbt.data(),n,Family::AlderLakeP).valid());
