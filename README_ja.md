@@ -98,12 +98,12 @@ BIOS/UEFIで設定できる場合は、**DVMT Pre-Allocatedを96MB**にします
 | Alder Lake-N / Twin Lakeラップトップ | Big Sur・Tahoe：MicroPC 2・MiniBook X N100のMIPI DSI・輝度・回転・消灯復帰・HDMI/USB-C共存。MicroPC 2はHiDPI・最大3画面、MiniBook X N100は任意設定の60 Hzも確認 |
 | Raptor Lake-Uラップトップ | Big Sur・Tahoe：MiniBook X U300の内蔵MIPI DSI・輝度・回転・HiDPI・USB-C外部2画面。内蔵は50 Hz、Big Surでは任意設定の60 Hzも確認 |
 | Alder Lake-H | Big Sur〜Tahoe：96 EU、HDMIとDP→HDMI変換器による3画面。シングルチャネル構成の`4626`でもBig Surの加速を確認 |
-| Alder Lake-Hラップトップ | Tahoe：48 EU、1920x1200有機ELの内蔵eDPとディスプレイのスリープ。`-wex-edp-keep`ではスケーリングした解像度にも対応し、`-wex-edp-blank`で黒画面によるディスプレイのスリープに対応。有機ELの輝度調整は未対応 |
+| Alder Lake-Hラップトップ | Tahoe：48 EU、1920x1200有機ELの内蔵eDP、ディスプレイのスリープとシステム全体のスリープ。`-wex-edp-keep`ではスケーリングした解像度にも対応し、`-wex-edp-blank`で黒画面によるディスプレイのスリープに対応。有機ELの輝度調整は未対応 |
 | Alder Lake-S | Big Sur〜Tahoe：UHD 770、HDMI/DP/USB-C、最大3画面、Safari動画。WidevineはBig Sur/Tahoeで確認 |
 
 MIPI DSI対応は**試験的**で、検証したGPD MicroPC 2・CHUWI MiniBook X N100/U300の内蔵パネルに限ります。他の機器での動作を期待しないでください。
 
-システム全体のスリープ／復帰対応は**試験的**です。実機確認済みの構成は、機種別ACPI設定を使用したMiniBook X N100/U300（MIPI DSI）のBig Sur・Tahoeで、内蔵単独と外部2画面までです。他機種・他OSと長時間のDarkWake反復は未検証です。
+システム全体のスリープ／復帰対応は**試験的**です。実機確認済みの構成は、機種別ACPI設定を使用したMiniBook X N100/U300（MIPI DSI）のBig Sur・Tahoe（内蔵単独と外部2画面まで）と、内蔵eDP有機ELパネルを備えたAlder Lake-HラップトップのTahoeです。他機種・他OSと長時間のDarkWake反復は未検証です。
 
 ### 既知の問題と制限
 
@@ -111,6 +111,7 @@ MIPI DSI対応は**試験的**で、検証したGPD MicroPC 2・CHUWI MiniBook X
 - 一部の画像変換でアプリがクラッシュすることがあります。
 - Safari動画で時折コマ落ちします。FairPlay保護コンテンツは未対応です。
 - 同時表示は最大3画面です。検証構成を超える解像度は未検証です。
+- 確認済みのAlder Lake-Hラップトップでは、長時間のシステム全体のスリープから復帰すると内蔵画面が消えたままになることがあります。
 - `-wex-edp-keep`では、`-wex-edp-blank`なしのディスプレイのスリープ、システムのスリープからの復帰、リフレッシュレート・色深度の異なるモードではパネルリンクを再トレーニングするため、内蔵画面が消えることがあります。
 - 一部の端子配線・輝度制御方式、MST、Thunderbolt管理の出力は未対応です。
 

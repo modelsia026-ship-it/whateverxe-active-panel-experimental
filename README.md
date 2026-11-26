@@ -98,12 +98,12 @@ The common regression checks cover Metal, OpenGL, OpenCL, hardware H.264 encode/
 | Alder Lake-N / Twin Lake laptops | MicroPC 2 and MiniBook X N100 on Big Sur/Tahoe: MIPI DSI, brightness, rotation, display off/on and HDMI/USB-C coexistence. MicroPC 2: HiDPI and up to three displays; MiniBook X N100: optional 60 Hz |
 | Raptor Lake-U laptop | MiniBook X U300 on Big Sur/Tahoe: internal MIPI DSI, brightness, rotation, HiDPI and up to two USB-C displays. Internal panel: 50 Hz; optional 60 Hz also tested on Big Sur |
 | Alder Lake-H | Big Sur–Tahoe: 96 EU, three displays using HDMI and a DP-to-HDMI adapter. Single-channel `4626` graphics acceleration checked on Big Sur |
-| Alder Lake-H laptops | Tahoe: 48 EU, internal 1920x1200 OLED eDP and display sleep. With `-wex-edp-keep` also scaled resolutions, and display sleep as a black screen with `-wex-edp-blank`. OLED brightness is unsupported |
+| Alder Lake-H laptops | Tahoe: 48 EU, internal 1920x1200 OLED eDP, display sleep and system sleep. With `-wex-edp-keep` also scaled resolutions, and display sleep as a black screen with `-wex-edp-blank`. OLED brightness is unsupported |
 | Alder Lake-S | Big Sur–Tahoe: UHD 770, HDMI/DP/USB-C and up to three displays; Safari video, with Widevine checked on Big Sur/Tahoe |
 
 MIPI DSI support is **experimental**, limited to the tested GPD MicroPC 2 and CHUWI MiniBook X N100/U300 panels. Do not expect it to work on other devices.
 
-System sleep/wake support is **experimental**. Tested configurations are MiniBook X N100/U300 (MIPI DSI) on Big Sur and Tahoe with model-specific ACPI settings, using the internal display alone or up to two external displays. Other models, OS versions and prolonged DarkWake cycles remain unverified.
+System sleep/wake support is **experimental**. Tested configurations are MiniBook X N100/U300 (MIPI DSI) on Big Sur and Tahoe with model-specific ACPI settings, using the internal display alone or up to two external displays, and an Alder Lake-H laptop with an internal eDP OLED panel on Tahoe. Other models, OS versions and prolonged DarkWake cycles remain unverified.
 
 ### Known issues and limits
 
@@ -111,6 +111,7 @@ System sleep/wake support is **experimental**. Tested configurations are MiniBoo
 - Some image-conversion operations can crash applications.
 - Safari video may occasionally drop frames. FairPlay-protected playback is unsupported.
 - Up to three displays are supported. Resolutions beyond the tested configurations remain unverified.
+- On the tested Alder Lake-H laptop the internal panel can stay dark at the wake from a long system sleep.
 - With `-wex-edp-keep`, display sleep without `-wex-edp-blank`, the wake from system sleep, or a mode with a different refresh rate or color depth trains the panel link again and can leave the internal panel dark.
 - Some connector layouts and backlight methods, MST and Thunderbolt-managed outputs are unsupported.
 
