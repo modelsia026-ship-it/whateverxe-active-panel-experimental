@@ -205,16 +205,16 @@ int main(int argc,char **argv) {
  }
  // An AUX-backlight panel the firmware left lit: AUX brightness goes off
  // before the cycle's PPS off. A panel that does not take that is not
- // cycled, and the donor's on runs as for a panel it powered itself.
+ // cycled; the failed request is returned without attempting panel on.
  for(bool fail:{false,true}) {
   Fixture f;auto &c=display13FBPower;alignas(8) uint8_t port[0x600]{};uint32_t config[6]{};
   put(port,0x548,config);currentPort=port;portRefs=0;auxOwner=true;auxCalls=0;failAux=fail?1:0;
   f.xe.tglPortByDDI=reinterpret_cast<uintptr_t>(+[](unsigned)->OSObject*{return static_cast<OSObject*>(currentPort);});
   f.xe.firmwarePorts.panel.backlightType=5;f.map.at(0x45444)=3;f.map.at(0xC7200)=0x80000000;
   sink={{0x700,3},{0x701,5},{0x702,1},{0x720,0x83},{0x721,2},{0x722,0x55},{0x723,0xaa}};
-  assert(!XE::wrapDisplay13PanelPower(f.ctl,2));f.balanced();
-  assert(c.panel.aux && !c.panelFaulted && !portRefs && published.size()==1 && published[0].requests==1);
-  if(fail)assert((states==std::vector<uint32_t>{2}) && !published[0].cycles && published[0].last[3]==kIOReturnNotReady && sink[0x720]==0x83);
+  assert(XE::wrapDisplay13PanelPower(f.ctl,2)==(fail?kIOReturnNotReady:0));f.balanced();
+  assert(c.panel.aux && c.panelFaulted==fail && !portRefs && published.size()==1 && published[0].requests==1);
+  if(fail)assert((states==std::vector<uint32_t>{}) && !published[0].cycles && published[0].last[3]==kIOReturnNotReady && sink[0x720]==0x83);
   else assert((states==std::vector<uint32_t>{0,2}) && published[0].cycles==1 && !published[0].last[3] && sink[0x720]==0x82);
   failAux=0;
  }
@@ -250,10 +250,10 @@ int main(int argc,char **argv) {
   assert(display13FBPower.panelCycle.donorOn && !display13FBPower.panelFaulted);
  }
  {
-  // An off the panel ignores leaves the donor's on a no-op: recorded, not a failure.
+  // A failed off stops the cycle and is reported to the caller.
   Fixture f;f.map.at(0xC7200)=0x80000000;stuck=0;
-  assert(!XE::wrapDisplay13PanelPower(f.ctl,2));f.balanced();
-  assert((states==std::vector<uint32_t>{0,2}) && published[0].cycles==1 && published[0].last[4]==0x80000000);
+  assert(XE::wrapDisplay13PanelPower(f.ctl,2)==kIOReturnNotReady);f.balanced();
+  assert((states==std::vector<uint32_t>{0}) && !published[0].cycles && published[0].last[4]==0x80000000 && display13FBPower.panelFaulted && !display13FBPower.panelCycle.donorOn);
   // A panel that does not come back on fails the request like any on.
   Fixture g;g.map.at(0xC7200)=0x80000000;stuck=2;
   assert(XE::wrapDisplay13PanelPower(g.ctl,2)==kIOReturnNotReady);g.balanced();

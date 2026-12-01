@@ -7805,7 +7805,7 @@ uint32_t XE::wrapDisplay13ReadAUX(void *port,uint32_t address,void *data,uint32_
  uint8_t held=display13EDPOrder.pattern;IOLockUnlock(c.lock);
  if(!ready)return kIOReturnNotReady;
  // The panel's held TRAINING_PATTERN_SET goes out before anything is read.
- if(deliver) {FunctionCast(wrapDisplay13WriteAUX,callbackXE->orgDisplay13WriteAUX)(port,L::TrainingPatternSet,&held,1);display13EDPLinkPublish();}
+ if(deliver) {const auto pending=FunctionCast(wrapDisplay13WriteAUX,callbackXE->orgDisplay13WriteAUX)(port,L::TrainingPatternSet,&held,1);display13EDPLinkPublish();if(pending)return pending;}
  const auto r=FunctionCast(wrapDisplay13ReadAUX,callbackXE->orgDisplay13ReadAUX)(port,address,data,length);
  IOLockLock(c.lock);const bool complete=display13AUXReady(port,false);
  const auto ddi=complete ? Display13FBMemory::field<uint32_t>(port,0x120) : UINT32_MAX;
@@ -7853,7 +7853,7 @@ uint32_t XE::wrapDisplay13WriteAUX(void *port,uint32_t address,void *data,uint32
  };
  // The panel's TRAINING_PATTERN_SET waits for the source to send the pattern.
  if(step==L::Step::Hold) {display13EDPLinkPublish();return 0;}
- if(step==L::Step::Deliver) {send(L::TrainingPatternSet,&held,1);display13EDPLinkPublish();}
+ if(step==L::Step::Deliver) {const auto pending=send(L::TrainingPatternSet,&held,1);display13EDPLinkPublish();if(pending)return finish(pending);}
  if(step==L::Step::Join) {
   // Clock recovery starts once the buffer the donor just enabled is active.
   uint32_t waited=0;
@@ -7885,6 +7885,8 @@ uint32_t XE::wrapDisplay13WriteAUX(void *port,uint32_t address,void *data,uint32
   const auto coded=wrapDisplay13WriteAUX(port,L::ChannelCoding,&coding,1);
   ++display13EDPLinkConfigs;display13EDPLinkLast[0]=powered;display13EDPLinkLast[1]=tries;display13EDPLinkLast[2]=coded;
   display13EDPLinkPublish();
+  if(powered)return finish(powered);
+  if(coded)return finish(coded);
  }
  return finish(send(address,data,length));
 }
@@ -14972,14 +14974,16 @@ uint32_t XE::wrapDisplay13PanelPower(void *controller,uint32_t state) {
   cycle.last[3]=auxOff ? native(controller,Cycle::Off) : uint32_t(kIOReturnNotReady);
   IOLockLock(c.lock);cycle.last[4]=io.read(Cycle::PPStatus);IOLockUnlock(c.lock);
   cycle.last[7]=display13PanelElapsedUs(start);clock_get_uptime(&start);
-  result=cycle.last[5]=native(controller,state);
-  cycle.last[8]=display13PanelElapsedUs(start);if(auxOff)++cycle.cycles;
+  if(auxOff && !cycle.last[3] && cycle.last[4]!=UINT32_MAX && !(cycle.last[4]&Cycle::PPOn)) {
+   result=cycle.last[5]=native(controller,state);
+   cycle.last[8]=display13PanelElapsedUs(start);++cycle.cycles;
+  }
  }
  else if(ready)result=native(controller,state);
  IOLockLock(c.lock);
  // Always restore the workaround before releasing our PG, also after failed on.
  const bool restored=!owned || gate.finish(io);
- bool ok=ready && restored;
+ bool ok=ready && restored && result==0;
  if(owned) {
   const auto status=io.read(Cycle::PPStatus);
   if(state==Cycle::On)cycle.last[6]=status;
