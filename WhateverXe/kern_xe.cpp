@@ -31,6 +31,7 @@
 #include "kern_dsi_attributes.hpp"
 #include "kern_dsi_apple_timing.hpp"
 #include "kern_display13_firmware.hpp"
+#include "kern_display13_active_panel.hpp"
 #include "kern_display13_tc_aux.hpp"
 #include "kern_display13_tc_mode.hpp"
 #include "kern_display13_tc_lightup.hpp"
@@ -4028,6 +4029,28 @@ Display13OutputWiring XE::display13BoardWiring(IOService *provider) {
 
 
 
+// Resolve ambiguity in a separate bounded frame before native startup.
+__attribute__((noinline)) bool XE::resolveDisplay13BootPanel(IOPCIDevice *pci,
+    const AlderLakeN::DisplayReadout &result,Display13OutputWiring &board) {
+    if(board.panel || firmwarePorts.panel.valid || pci->getProperty("xelp-hdmi-wiring") ||
+       pci->getProperty("tgl-hdmi-wiring"))return false;
+    const auto vbt=OSDynamicCast(OSData,pci->getProperty("TGLVBT"));
+    const auto op=OSDynamicCast(OSData,pci->getProperty("TGLOpRegion"));
+    if(!vbt || !op)return false;
+    const auto candidate=Display13ActivePanel::resolve(firmwarePorts,result,
+        vbt->getBytesNoCopy(),vbt->getLength(),op->getBytesNoCopy(),op->getLength(),xeProfile.family);
+    if(!candidate.panel.valid)return false;
+    const auto previous=firmwarePorts;firmwarePorts=candidate;
+    const auto resolved=display13BoardWiring(pci);
+    if(!Display13FBTopology::supportedWiring(resolved,true,false) ||
+       !(resolved.panel&(1U<<candidate.panel.ddi))) {firmwarePorts=previous;return false;}
+    board=resolved;adlnOutputWiring=board;
+    const auto &p=firmwarePorts.panel;
+    uint32_t panelFacts[]={p.valid,p.type,p.ddi,p.lowSwing,p.hobl};
+    pci->setProperty("WhateverXeFirmwarePanel",panelFacts,sizeof(panelFacts));
+    return true;
+}
+
 void XE::adlnBootstrap(IOPCIDevice *pci) {
 	pci->setProperty("N97BringupVersion", 1ULL, 32);
 	pci->setProperty("N97NativeStartAllowed", false);
@@ -4045,7 +4068,7 @@ void XE::adlnBootstrap(IOPCIDevice *pci) {
     pci->setProperty("N97PhysicalMemoryLayout",memory,sizeof(memory));
 	// Bootstrap runs before framebuffer start loads its board policy. Native
 	// GOP qualification must already use that physical port, not assume B.
-    const auto board=display13BoardWiring(pci);adlnOutputWiring=board;
+    auto board=display13BoardWiring(pci);adlnOutputWiring=board;
     if(displayRequested && !Display13FBTopology::supportedWiring(board,xeProfile.display==XELP::Display::XeLPD,checkKernelArgument("-wex-dsi-adopt"))) {
         pci->setProperty("N97NativeRoutingUnavailable",true);return;
     }
@@ -4105,6 +4128,11 @@ void XE::adlnBootstrap(IOPCIDevice *pci) {
     uint64_t reservation[] {1,reservationReady,reserved,xelpMemory.usable()};
     pci->setProperty("N97StolenReservation",reservation,sizeof(reservation));
 	AlderLakeN::readDisplay(io,barReady,result);
+    if(displayRequested && resolveDisplay13BootPanel(pci,result,board)) {
+        connector[3]=board.valid;connector[4]=board.hdmi;
+        pci->setProperty("N97NativeBootConnector",connector,sizeof(connector));
+    }
+
 	pci->setProperty("N97Display13Boot", &result, sizeof(result));
     // Observe the separate DSI transcoder without treating it as a normal
     // DDI GOP. Cached words only; no command FIFO or clear-on-read registers.
