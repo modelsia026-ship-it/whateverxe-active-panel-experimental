@@ -4024,6 +4024,28 @@ Display13OutputWiring XE::display13BoardWiring(IOService *provider) {
 
 
 
+// Resolve ambiguity in a separate bounded frame before native startup.
+__attribute__((noinline)) bool XE::resolveDisplay13BootPanel(IOPCIDevice *pci,
+    const AlderLakeN::DisplayReadout &result,Display13OutputWiring &board) {
+    if(board.panel || firmwarePorts.panel.valid || pci->getProperty("xelp-hdmi-wiring") ||
+       pci->getProperty("tgl-hdmi-wiring"))return false;
+    const auto vbt=OSDynamicCast(OSData,pci->getProperty("TGLVBT"));
+    const auto op=OSDynamicCast(OSData,pci->getProperty("TGLOpRegion"));
+    if(!vbt || !op)return false;
+    const auto candidate=Display13ActivePanel::resolve(firmwarePorts,result,
+        vbt->getBytesNoCopy(),vbt->getLength(),op->getBytesNoCopy(),op->getLength(),xeProfile.family);
+    if(!candidate.panel.valid)return false;
+    const auto previous=firmwarePorts;firmwarePorts=candidate;
+    const auto resolved=display13BoardWiring(pci);
+    if(!Display13FBTopology::supportedWiring(resolved,true,false) ||
+       !(resolved.panel&(1U<<candidate.panel.ddi))) {firmwarePorts=previous;return false;}
+    board=resolved;adlnOutputWiring=board;
+    const auto &p=firmwarePorts.panel;
+    uint32_t panelFacts[]={p.valid,p.type,p.ddi,p.lowSwing,p.hobl};
+    pci->setProperty("WhateverXeFirmwarePanel",panelFacts,sizeof(panelFacts));
+    return true;
+}
+
 void XE::adlnBootstrap(IOPCIDevice *pci) {
 	pci->setProperty("N97BringupVersion", 1ULL, 32);
 	pci->setProperty("N97NativeStartAllowed", false);
@@ -4101,28 +4123,9 @@ void XE::adlnBootstrap(IOPCIDevice *pci) {
     uint64_t reservation[] {1,reservationReady,reserved,xelpMemory.usable()};
     pci->setProperty("N97StolenReservation",reservation,sizeof(reservation));
 	AlderLakeN::readDisplay(io,barReady,result);
-    // Resolve ambiguous firmware panels only using a certified active eDP link.
-    if(displayRequested && !board.panel && !firmwarePorts.panel.valid &&
-       !pci->getProperty("xelp-hdmi-wiring") && !pci->getProperty("tgl-hdmi-wiring")) {
-        const auto vbt=OSDynamicCast(OSData,pci->getProperty("TGLVBT"));
-        const auto op=OSDynamicCast(OSData,pci->getProperty("TGLOpRegion"));
-        if(vbt && op) {
-            const auto candidate=Display13ActivePanel::resolve(firmwarePorts,result,
-                vbt->getBytesNoCopy(),vbt->getLength(),op->getBytesNoCopy(),op->getLength(),xeProfile.family);
-            if(candidate.panel.valid) {
-                const auto previous=firmwarePorts;firmwarePorts=candidate;
-                const auto resolved=display13BoardWiring(pci);
-                if(Display13FBTopology::supportedWiring(resolved,true,false) &&
-                   (resolved.panel&(1U<<candidate.panel.ddi))) {
-                    board=resolved;adlnOutputWiring=board;
-                    const auto &p=firmwarePorts.panel;
-                    uint32_t panelFacts[]={p.valid,p.type,p.ddi,p.lowSwing,p.hobl};
-                    pci->setProperty("WhateverXeFirmwarePanel",panelFacts,sizeof(panelFacts));
-                    connector[3]=board.valid;connector[4]=board.hdmi;
-                    pci->setProperty("N97NativeBootConnector",connector,sizeof(connector));
-                } else firmwarePorts=previous;
-            }
-        }
+    if(displayRequested && resolveDisplay13BootPanel(pci,result,board)) {
+        connector[3]=board.valid;connector[4]=board.hdmi;
+        pci->setProperty("N97NativeBootConnector",connector,sizeof(connector));
     }
 
 	pci->setProperty("N97Display13Boot", &result, sizeof(result));
