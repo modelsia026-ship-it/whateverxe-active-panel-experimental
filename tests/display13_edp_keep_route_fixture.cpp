@@ -318,11 +318,11 @@ void linkScenarios(){
   assert(sinkWrites.log.size()==5 && sinkWrites.log[3]==LinkWrite(0x102,{0x21}) && sinkWrites.log[4]==LinkWrite(0xFE,{0,0}));
   assert(display13EDPLinkConfigs==before+1 && display13EDPOrder.holds==1 && display13EDPOrder.delivered==1);
   ++scenarios;}
- // A receiver that refuses D0: three tries 1 ms apart, then the training goes on.
+ // A receiver that refuses D0: three tries, then report failure without LINK_BW_SET.
  {Fixture f(0,0,0);Map map;edpSetup(f,map);sinkWrites.allowed=true;sinkWrites.failing=0x600;
   const unsigned slept=testSleptMs();uint8_t link[2]={0x0A,0x82};
-  assert(!XE::wrapDisplay13WriteAUX(f.port,0x100,link,2));
-  assert(sinkWrites.log.size()==5 && sinkWrites.log[3]==LinkWrite(0x108,{1}) && sinkWrites.log[4]==LinkWrite(0x100,{0x0A,0x82}));
+  assert(XE::wrapDisplay13WriteAUX(f.port,0x100,link,2)==0xE00002BCU);
+  assert(sinkWrites.log.size()==4 && sinkWrites.log[3]==LinkWrite(0x108,{1}));
   auto r=record();assert(r[4]==0xE00002BCU && r[5]==3 && !r[6] && testSleptMs()==slept+3);
   ++scenarios;}
  // Another port (an external DisplayPort sink on DDI A) keeps its caps and writes.

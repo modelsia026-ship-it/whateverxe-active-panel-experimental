@@ -20,6 +20,7 @@ fixture=fixture[fixture.index('using Bytes='):fixture.index('Profile parse(')]
 code=r'''
 #include "kern_dsi_boot.hpp"
 #include "kern_display13_boot.hpp"
+#include "kern_display13_edp_link.hpp"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -62,6 +63,9 @@ constexpr unsigned kIOMapInhibitCache=1;
 void IODelay(unsigned){assert(false && "preserved DSI handoff must not poll or reinitialize");}
 #define SYSLOG(...)
 #define OSDynamicCast(T,p) dynamic_cast<T*>(p)
+static Display13EDPLink::Firmware display13EDPFirmware;
+bool display13EDPKeepActive(){return false;}
+void display13EDPFirmwarePublish(bool){}
 struct XE {
  OSData *dsiFirmware=nullptr;Profile dsiProfile;Boot dsiBoot;bool display13BootReady=true;uint32_t dsi60HzClockKHz=0;
  XELPMemory::Layout xelpMemory;Display13OutputWiring adlnOutputWiring;
